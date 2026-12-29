@@ -1,51 +1,49 @@
-# Gestion des Stages et du Suivi des Étudiants (`gestion-stages`)
+# Gestion des stages et du suivi des etudiants
 
-Mini-projet **Architectures logicielles évoluées : Framework Spring** (IIT — A.U. 2026/2027).  
-Application web modulaire combinant une interface **SSR (Spring MVC + Thymeleaf)**, une **API REST** et une interface **CSR (Angular)** autour d'un cœur métier Spring Boot / Spring Data JPA, conteneurisée avec **Docker**.
+Mini-projet Architectures logicielles evoluees : Framework Spring (IIT, A.U. 2026/2027).
 
----
+L'application utilise Spring Boot, Spring MVC, Spring Data JPA et Thymeleaf. Elle expose aussi une API REST consommee par une interface HTML / JavaScript.
 
-## Équipe & Répartition des Rôles
+## Equipe
 
-| Membre GitHub | Rôle dans le projet | Périmètre technique |
-| :--- | :--- | :--- |
-| **@HoucemElloumi01** | **SSR & Interface Web** | Contrôleurs Spring MVC (`@Controller`), pages Thymeleaf, formulaires, validation & navigation |
-| **@ali-laroussi** | **API REST & CSR (Angular)** | Contrôleurs REST (`@RestController`), DTO & Mappers, Swagger/OpenAPI, application **Angular** |
-| **@SametAla7** | **Métier, Persistance & Intégration** | Entités JPA & relations, Repositories Spring Data, Services métier, tests de persistance, **Docker & Docker Compose** |
+| Membre | Role |
+|---|---|
+| @HoucemElloumi01 | SSR et interface web |
+| @ali-laroussi | API REST et interface JavaScript |
+| @SametAla7 | Metier, persistance, tests, Docker et CI |
 
-> [!NOTE]
-> La répartition entre `@HoucemElloumi01` et `@SametAla7` peut être ajustée si vous préférez inverser les pôles SSR et Métier/Persistance. `@ali-laroussi` est assigné à la partie **API REST & CSR (Angular)**.
+## Structure actuelle
 
----
-
-## Architecture Recommandée (en couches)
-
-```text
-gestion-stages/
-├── backend/                     # Application Spring Boot (SSR + API REST + Métier + JPA)
-│   └── src/main/java/com/iit/stages/
-│       ├── config/              # CORS (Angular), OpenAPI, DataInitializer, profils
-│       ├── domain/              # Entités JPA & Énumérations
-│       ├── repository/          # Spring Data JPA Repositories
-│       ├── service/             # Logique métier partagée (SSR & REST)
-│       ├── dto/                 # DTOs & Mappers (exclusivement pour l'API REST)
-│       ├── exception/           # @RestControllerAdvice (JSON) & @ControllerAdvice (SSR)
-│       └── web/
-│           ├── mvc/             # Contrôleurs Thymeleaf (@HoucemElloumi01)
-│           └── rest/            # Contrôleurs REST /api/v1/** (@ali-laroussi)
-├── frontend-angular/            # Application CSR Angular (@ali-laroussi)
-├── docker/                      # Dockerfile & docker-compose.yml (@SametAla7)
-├── docs/
-│   └── SPRINT_PLAN.md           # Planification détaillée sur 4 sprints & assignation des tâches
-└── rapport/                     # Rapport d'architecture (15-20 pages) & diagrammes UML
+```
+src/main/java/tn/iit/stages/
+  entity/          etudiant 3
+  repository/      etudiant 3
+  service/         etudiant 3
+  controller/mvc/  etudiant 1
+  controller/rest/ etudiant 2
+src/main/resources/
+  templates/       etudiant 1
+  static/          etudiant 2
+Dockerfile
+docker-compose.yml
 ```
 
----
+Cette branche contient pour l'instant le travail de l'etudiant 3 : modele JPA, repositories, services, tests, Docker et CI.
 
-## Workflow GitHub Collaboratif
+## Tests
 
-- **`main`** : branche stable de livraison (protégée, merges uniquement via Pull Request).
-- **`develop`** : branche d'intégration continue des sprints.
-- **`feature/sprint<N>-<auteur>-<sujet>`** : branches de travail individuelles (ex. `feature/sprint1-ali-setup-angular`, `feature/sprint2-houcem-admin-ssr`, `feature/sprint2-samet-services-admin`).
+```bash
+mvn test
+```
 
-Consultez [CONTRIBUTING.md](CONTRIBUTING.md) pour les conventions de commits et de Pull Requests, et [docs/SPRINT_PLAN.md](docs/SPRINT_PLAN.md) pour la liste complète des tâches par sprint et par membre.
+## Docker
+
+```bash
+docker compose up --build
+```
+
+## Branches
+
+- `main` : version stable
+- `develop` : integration
+- `feature/...` : travail individuel
