@@ -12,23 +12,21 @@ L'application utilise Spring Boot, Spring MVC, Spring Data JPA et Thymeleaf. Ell
 | @ali-laroussi | API REST et interface JavaScript |
 | @SametAla7 | Metier, persistance, tests, Docker et CI |
 
-## Structure actuelle
+## Structure
 
 ```
 src/main/java/tn/iit/stages/
-  entity/          etudiant 3
-  repository/      etudiant 3
-  service/         etudiant 3
-  controller/mvc/  etudiant 1
-  controller/rest/ etudiant 2
+  entity/
+  repository/
+  service/
+  controller/mvc/
+  controller/rest/
 src/main/resources/
-  templates/       etudiant 1
-  static/          etudiant 2
+  templates/
+  static/
 Dockerfile
 docker-compose.yml
 ```
-
-Cette branche contient pour l'instant le travail de l'etudiant 3 : modele JPA, repositories, services, tests, Docker et CI.
 
 ## Tests
 
