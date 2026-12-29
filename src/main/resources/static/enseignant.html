@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Espace encadrant</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header>
+    <div class="brand">
+        <div class="logo">GS</div>
+        <div>
+            <strong>Gestion des stages</strong>
+            <small>Espace encadrant — <span id="userName"></span></small>
+        </div>
+    </div>
+    <nav><button class="link" onclick="logout()">Déconnexion</button></nav>
+</header>
+<section class="hero">
+    <h1>Suivi des étudiants</h1>
+    <p>Consultez vos stagiaires, validez les étapes et gardez le contact.</p>
+</section>
+<main>
+    <div id="msg" class="alert"></div>
+    <div class="tabs">
+        <button class="active" data-tab="notifications" onclick="afficher('notifications')">Notifications <span id="notifBadge" class="badge" style="display:none"></span></button>
+        <button data-tab="suivi" onclick="afficher('suivi')">Suivi</button>
+        <button data-tab="reunions" onclick="afficher('reunions')">Réunions</button>
+        <button data-tab="observations" onclick="afficher('observations')">Observations</button>
+    </div>
+
+    <section id="notifications" class="card">
+        <h1>Notifications</h1>
+        <p><button onclick="lireToutesNotifications()">Tout marquer comme lu</button></p>
+        <div id="notifications"></div>
+    </section>
+
+    <section id="suivi" class="hidden">
+        <div class="layout-2">
+            <div class="card">
+                <h1>Étudiants affectés</h1>
+                <ul class="student-list" id="etudiantsList"></ul>
+            </div>
+            <div class="card">
+                <div class="suivi-head">
+                    <div>
+                        <h2 id="suiviTitre">Suivi de l'étudiant</h2>
+                        <p class="muted" id="suiviSousTitre">Sélectionnez un étudiant pour afficher son stage.</p>
+                    </div>
+                    <span class="pill" id="suiviStatut"></span>
+                </div>
+                <div id="stageInfo"></div>
+                <h3>Étapes de progression</h3>
+                <div class="progress"><span id="progressBar" style="width:0%"></span></div>
+                <div id="etapes"></div>
+                <h3>Avancements</h3>
+                <ul class="timeline" id="avancements"></ul>
+                <h3>Livrables</h3>
+                <ul class="timeline" id="livrables"></ul>
+                <h3>Observations</h3>
+                <ul class="timeline" id="observationsEtudiant"></ul>
+            </div>
+        </div>
+    </section>
+
+    <section id="reunions" class="card hidden">
+        <h2>Réunions de suivi</h2>
+        <form id="reunionForm" class="row">
+            <select id="rEtudiant"></select>
+            <input id="rDate" type="datetime-local" required>
+            <input id="rSujet" placeholder="Sujet" required>
+            <input id="rCr" placeholder="Compte rendu">
+            <button type="submit">Ajouter</button>
+        </form>
+        <table>
+            <thead><tr><th>Date</th><th>Étudiant</th><th>Sujet</th><th></th></tr></thead>
+            <tbody id="reunionsBody"></tbody>
+        </table>
+    </section>
+
+    <section id="observations" class="card hidden">
+        <h2>Observations et recommandations</h2>
+        <form id="obsForm">
+            <p><select id="oEtudiant"></select></p>
+            <p><textarea id="oContenu" placeholder="Observation" required></textarea></p>
+            <p><textarea id="oReco" placeholder="Recommandation"></textarea></p>
+            <button type="submit">Ajouter</button>
+        </form>
+        <ul class="timeline" id="observationsList"></ul>
+    </section>
+</main>
+<script src="/js/api.js"></script>
+<script>
+let etudiantCourant = null;
+const onglets = ["notifications", "suivi", "reunions", "observations"];
+
+function afficher(id) {
+    afficherOnglet(id, onglets);
+}
+
+function pillClass(statut) {
+    if (statut === "VALIDEE" || statut === "TERMINE") return "ok";
+    if (statut === "EN_COURS") return "run";
+    return "wait";
+}
+
+async function charger() {
+    const etudiants = await api("/api/enseignant/etudiants");
+    const liste = document.getElementById("etudiantsList");
+    if (etudiants.length === 0) {
+        liste.innerHTML = "<li class='muted'>Aucun étudiant affecté.</li>";
+    } else {
+        liste.innerHTML = etudiants.map(e => `
+            <li id="etu-${e.id}" onclick="ouvrirSuivi(${e.id}, '${e.prenom} ${e.nom}', '${e.filiere}')">
+                <strong>${e.prenom} ${e.nom}</strong>
+                <span class="muted">${e.filiere}</span>
+            </li>`).join("");
+    }
+
+    const options = etudiants.map(e => `<option value="${e.id}">${e.prenom} ${e.nom}</option>`).join("");
+    rEtudiant.innerHTML = options;
+    oEtudiant.innerHTML = options;
+
+    const reunions = await api("/api/enseignant/reunions");
+    document.getElementById("reunionsBody").innerHTML = reunions.map(r => `
+        <tr><td>${r.dateHeure}</td><td>${r.etudiantNom}</td><td>${r.sujet}</td>
+        <td><button class="btn-danger" onclick="supprimerReunion(${r.id})">Supprimer</button></td></tr>`).join("");
+
+    const observations = await api("/api/enseignant/observations");
+    document.getElementById("observationsList").innerHTML = observations.map(o =>
+        `<li>${o.date} — ${o.etudiantNom} : ${o.contenu} / ${o.recommandation || ""}</li>`).join("");
+
+    if (etudiants.length > 0) {
+        const cible = etudiantCourant || etudiants[0];
+        await ouvrirSuivi(cible.id, cible.prenom + " " + cible.nom, cible.filiere);
+    }
+}
+
+async function ouvrirSuivi(id, nom, filiere) {
+    try {
+        etudiantCourant = { id, prenom: nom.split(" ")[0], nom: nom.split(" ").slice(1).join(" "), filiere };
+        document.querySelectorAll(".student-list li").forEach(item => item.classList.remove("active"));
+        const actif = document.getElementById("etu-" + id);
+        if (actif) actif.classList.add("active");
+
+        document.getElementById("suiviTitre").textContent = "Suivi de " + nom;
+        document.getElementById("suiviSousTitre").textContent = filiere || "";
+
+        try {
+            const stage = await api("/api/enseignant/etudiants/" + id + "/stage");
+            document.getElementById("suiviStatut").textContent = stage.statut;
+            document.getElementById("suiviStatut").className = "pill " + pillClass(stage.statut);
+            document.getElementById("stageInfo").innerHTML = `
+                <div class="info-grid">
+                    <div class="info-box"><span class="muted">Sujet</span><br><strong>${stage.sujet}</strong></div>
+                    <div class="info-box"><span class="muted">Entreprise</span><br><strong>${stage.entrepriseNom}</strong></div>
+                    <div class="info-box"><span class="muted">Période</span><br><strong>${stage.dateDebut} au ${stage.dateFin}</strong></div>
+                </div>`;
+
+            const etapes = await api("/api/enseignant/etudiants/" + id + "/etapes");
+            const validees = etapes.filter(e => e.statut === "VALIDEE").length;
+            document.getElementById("progressBar").style.width = (etapes.length ? (validees * 100 / etapes.length) : 0) + "%";
+            document.getElementById("etapes").innerHTML = etapes.map(e => `
+                <div class="step-row">
+                    <div>
+                        <strong>${e.ordre}. ${e.titre}</strong><br>
+                        <span class="pill ${pillClass(e.statut)}">${e.statut}</span>
+                    </div>
+                    <select onchange="changerEtape(${e.id}, this.value, ${id}, '${nom}', '${filiere || ""}')">
+                        <option ${e.statut === "A_FAIRE" ? "selected" : ""}>A_FAIRE</option>
+                        <option ${e.statut === "EN_COURS" ? "selected" : ""}>EN_COURS</option>
+                        <option ${e.statut === "VALIDEE" ? "selected" : ""}>VALIDEE</option>
+                    </select>
+                </div>`).join("");
+
+            const avancements = await api("/api/enseignant/etudiants/" + id + "/avancements");
+            document.getElementById("avancements").innerHTML = avancements.length
+                ? avancements.map(a => `<li>${a.date} — ${a.pourcentage}% — ${a.description}</li>`).join("")
+                : "<li class='muted'>Aucun avancement déclaré.</li>";
+
+            const livrables = await api("/api/enseignant/etudiants/" + id + "/livrables");
+            document.getElementById("livrables").innerHTML = livrables.length
+                ? livrables.map(l => `<li>${l.titre} : <a href="${l.lien}" target="_blank">${l.lien}</a></li>`).join("")
+                : "<li class='muted'>Aucun livrable déposé.</li>";
+        } catch (e) {
+            document.getElementById("suiviStatut").textContent = "";
+            document.getElementById("stageInfo").innerHTML = "<p>Aucun stage n'est encore créé pour cet étudiant.</p>";
+            document.getElementById("etapes").innerHTML = "";
+            document.getElementById("avancements").innerHTML = "";
+            document.getElementById("livrables").innerHTML = "";
+            document.getElementById("progressBar").style.width = "0%";
+        }
+
+        const observations = await api("/api/enseignant/etudiants/" + id + "/observations");
+        document.getElementById("observationsEtudiant").innerHTML = observations.length
+            ? observations.map(o => `<li>${o.date} : ${o.contenu} / ${o.recommandation || ""}</li>`).join("")
+            : "<li class='muted'>Aucune observation.</li>";
+    } catch (e) {
+        showMessage(e.message, false);
+    }
+}
+
+async function changerEtape(id, statut, etudiantId, nom, filiere) {
+    try {
+        await api("/api/enseignant/etapes/" + id, { method: "PUT", body: JSON.stringify({ statut }) });
+        showMessage("Étape mise à jour.", true);
+        await ouvrirSuivi(etudiantId, nom, filiere);
+        await chargerNotifications();
+    } catch (e) {
+        showMessage(e.message, false);
+    }
+}
+
+async function supprimerReunion(id) {
+    await api("/api/enseignant/reunions/" + id, { method: "DELETE" });
+    await charger();
+    await chargerNotifications();
+}
+
+document.getElementById("reunionForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+        await api("/api/enseignant/reunions", { method: "POST", body: JSON.stringify({
+            etudiantId: Number(rEtudiant.value),
+            dateHeure: rDate.value.length === 16 ? rDate.value + ":00" : rDate.value,
+            sujet: rSujet.value,
+            compteRendu: rCr.value
+        })});
+        event.target.reset();
+        showMessage("Réunion enregistrée.", true);
+        await charger();
+    } catch (e) { showMessage(e.message, false); }
+});
+
+document.getElementById("obsForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+        await api("/api/enseignant/observations", { method: "POST", body: JSON.stringify({
+            etudiantId: Number(oEtudiant.value),
+            contenu: oContenu.value,
+            recommandation: oReco.value
+        })});
+        event.target.reset();
+        showMessage("Observation ajoutée.", true);
+        await charger();
+        if (etudiantCourant) {
+            await ouvrirSuivi(etudiantCourant.id, etudiantCourant.prenom + " " + etudiantCourant.nom, etudiantCourant.filiere || "");
+        }
+    } catch (e) { showMessage(e.message, false); }
+});
+
+requireRole("ENSEIGNANT").then(user => {
+    if (user) {
+        afficher("suivi");
+        charger().catch(e => showMessage(e.message, false));
+        chargerNotifications().catch(e => showMessage(e.message, false));
+    }
+});
+</script>
+</body>
+</html>

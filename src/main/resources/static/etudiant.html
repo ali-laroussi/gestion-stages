@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Espace étudiant</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header>
+    <div class="brand">
+        <div class="logo">GS</div>
+        <div>
+            <strong>Gestion des stages</strong>
+            <small>Espace étudiant — <span id="userName"></span></small>
+        </div>
+    </div>
+    <nav><button class="link" onclick="logout()">Déconnexion</button></nav>
+</header>
+<section class="hero">
+    <h1>Mon parcours de stage</h1>
+    <p>Suivez votre avancement, déposez vos livrables et lisez les retours de votre encadrant.</p>
+</section>
+<main>
+    <div id="msg" class="alert"></div>
+    <div class="tabs">
+        <button class="active" data-tab="notifications" onclick="afficher('notifications')">Notifications <span id="notifBadge" class="badge" style="display:none"></span></button>
+        <button data-tab="stage" onclick="afficher('stage')">Mon stage</button>
+        <button data-tab="avancement" onclick="afficher('avancement')">Avancement</button>
+        <button data-tab="livrables" onclick="afficher('livrables')">Livrables</button>
+        <button data-tab="observations" onclick="afficher('observations')">Observations</button>
+    </div>
+
+    <section id="notifications" class="card">
+        <h1>Notifications</h1>
+        <p><button onclick="lireToutesNotifications()">Tout marquer comme lu</button></p>
+        <div id="notifications"></div>
+    </section>
+
+    <section id="stage" class="card hidden">
+        <div class="suivi-head">
+            <h1>Mon stage</h1>
+            <span class="pill" id="stageStatut"></span>
+        </div>
+        <div id="stageInfo"></div>
+        <h3>Étapes</h3>
+        <div class="progress"><span id="progressBar" style="width:0%"></span></div>
+        <ul class="timeline" id="etapes"></ul>
+    </section>
+
+    <section id="avancement" class="card hidden">
+        <h2>Déclarer l'avancement</h2>
+        <form id="avForm">
+            <p><textarea id="avDesc" required placeholder="Description"></textarea></p>
+            <p><input id="avPct" type="number" min="0" max="100" required placeholder="Pourcentage"></p>
+            <button type="submit">Déclarer</button>
+        </form>
+        <ul class="timeline" id="avancements"></ul>
+    </section>
+
+    <section id="livrables" class="card hidden">
+        <h2>Déposer un livrable</h2>
+        <form id="livForm">
+            <p><input id="livTitre" required placeholder="Titre"></p>
+            <p><input id="livLien" required placeholder="Lien"></p>
+            <p><textarea id="livDesc" placeholder="Description"></textarea></p>
+            <button type="submit">Déposer</button>
+        </form>
+        <ul class="timeline" id="livrablesList"></ul>
+    </section>
+
+    <section id="observations" class="card hidden">
+        <h2>Observations de l'encadrant</h2>
+        <ul class="timeline" id="observationsList"></ul>
+    </section>
+</main>
+<script src="/js/api.js"></script>
+<script>
+const onglets = ["notifications", "stage", "avancement", "livrables", "observations"];
+
+function afficher(id) {
+    afficherOnglet(id, onglets);
+}
+
+function pillClass(statut) {
+    if (statut === "VALIDEE" || statut === "TERMINE") return "ok";
+    if (statut === "EN_COURS") return "run";
+    return "wait";
+}
+
+async function charger() {
+    try {
+        const profil = await api("/api/etudiant/profil");
+        const stage = await api("/api/etudiant/stage");
+        document.getElementById("stageStatut").textContent = stage.statut;
+        document.getElementById("stageStatut").className = "pill " + pillClass(stage.statut);
+        document.getElementById("stageInfo").innerHTML = `
+            <div class="info-grid">
+                <div class="info-box"><span class="muted">Sujet</span><br><strong>${stage.sujet}</strong></div>
+                <div class="info-box"><span class="muted">Entreprise</span><br><strong>${stage.entrepriseNom}</strong></div>
+                <div class="info-box"><span class="muted">Période</span><br><strong>${stage.dateDebut} au ${stage.dateFin}</strong></div>
+                <div class="info-box"><span class="muted">Encadrant</span><br><strong>${profil.enseignantNom || "Non affecté"}</strong></div>
+            </div>`;
+        const etapes = await api("/api/etudiant/etapes");
+        const validees = etapes.filter(e => e.statut === "VALIDEE").length;
+        document.getElementById("progressBar").style.width = (etapes.length ? (validees * 100 / etapes.length) : 0) + "%";
+        document.getElementById("etapes").innerHTML = etapes.map(e =>
+            `<li>${e.ordre}. ${e.titre} — <span class="pill ${pillClass(e.statut)}">${e.statut}</span></li>`).join("");
+        const avancements = await api("/api/etudiant/avancements");
+        document.getElementById("avancements").innerHTML = avancements.map(a =>
+            `<li>${a.date} — ${a.pourcentage}% — ${a.description}</li>`).join("");
+        const livrables = await api("/api/etudiant/livrables");
+        document.getElementById("livrablesList").innerHTML = livrables.map(l =>
+            `<li>${l.titre} : <a href="${l.lien}" target="_blank">${l.lien}</a></li>`).join("");
+    } catch (e) {
+        document.getElementById("stageInfo").innerHTML = "<p>Aucun stage n'est encore enregistré.</p>";
+    }
+    const observations = await api("/api/etudiant/observations");
+    document.getElementById("observationsList").innerHTML = observations.map(o =>
+        `<li>${o.date} : ${o.contenu}${o.recommandation ? " / " + o.recommandation : ""}</li>`).join("");
+}
+
+document.getElementById("avForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+        await api("/api/etudiant/avancements", { method: "POST", body: JSON.stringify({
+            description: avDesc.value, pourcentage: Number(avPct.value)
+        })});
+        event.target.reset();
+        showMessage("Avancement déclaré.", true);
+        await charger();
+    } catch (e) { showMessage(e.message, false); }
+});
+
+document.getElementById("livForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+        await api("/api/etudiant/livrables", { method: "POST", body: JSON.stringify({
+            titre: livTitre.value, lien: livLien.value, description: livDesc.value
+        })});
+        event.target.reset();
+        showMessage("Livrable déposé.", true);
+        await charger();
+    } catch (e) { showMessage(e.message, false); }
+});
+
+requireRole("ETUDIANT").then(user => {
+    if (user) {
+        afficher("stage");
+        charger().catch(e => showMessage(e.message, false));
+        chargerNotifications().catch(e => showMessage(e.message, false));
+    }
+});
+</script>
+</body>
+</html>

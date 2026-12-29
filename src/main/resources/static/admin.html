@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Administration</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header>
+    <div class="brand">
+        <div class="logo">GS</div>
+        <div>
+            <strong>Gestion des stages</strong>
+            <small>Espace administrateur — <span id="userName"></span></small>
+        </div>
+    </div>
+    <nav><button class="link" onclick="logout()">Déconnexion</button></nav>
+</header>
+<section class="hero">
+    <h1>Pilotage des stages</h1>
+    <p>Gérez les étudiants, les enseignants, les entreprises et le suivi global.</p>
+</section>
+<main>
+    <div id="msg" class="alert"></div>
+    <div class="tabs">
+        <button class="active" data-tab="stats" onclick="afficher('stats')">Tableau de bord</button>
+        <button data-tab="etudiants" onclick="afficher('etudiants')">Étudiants</button>
+        <button data-tab="enseignants" onclick="afficher('enseignants')">Enseignants</button>
+        <button data-tab="entreprises" onclick="afficher('entreprises')">Entreprises</button>
+        <button data-tab="affectation" onclick="afficher('affectation')">Affectation</button>
+        <button data-tab="stages" onclick="afficher('stages')">Stages</button>
+    </div>
+
+    <section id="stats" class="card">
+        <h1>Tableau de bord</h1>
+        <div class="grid" id="statsGrid"></div>
+        <h2>Stages</h2>
+        <table>
+            <thead><tr><th>Étudiant</th><th>Sujet</th><th>Entreprise</th><th>Statut</th></tr></thead>
+            <tbody id="stagesResume"></tbody>
+        </table>
+    </section>
+
+    <section id="etudiants" class="card hidden">
+        <h1>Étudiants</h1>
+        <form id="etudiantForm" class="row">
+            <input id="eNom" placeholder="Nom" required>
+            <input id="ePrenom" placeholder="Prénom" required>
+            <input id="eEmail" type="email" placeholder="Email" required>
+            <input id="eMdp" placeholder="Mot de passe" required>
+            <input id="eFiliere" placeholder="Filière" required>
+            <button type="submit">Ajouter</button>
+        </form>
+        <table>
+            <thead><tr><th>Nom</th><th>Email</th><th>Filière</th><th>Encadrant</th><th></th></tr></thead>
+            <tbody id="etudiantsBody"></tbody>
+        </table>
+    </section>
+
+    <section id="enseignants" class="card hidden">
+        <h1>Enseignants</h1>
+        <form id="enseignantForm" class="row">
+            <input id="nNom" placeholder="Nom" required>
+            <input id="nPrenom" placeholder="Prénom" required>
+            <input id="nEmail" type="email" placeholder="Email" required>
+            <input id="nMdp" placeholder="Mot de passe" required>
+            <button type="submit">Ajouter</button>
+        </form>
+        <table>
+            <thead><tr><th>Nom</th><th>Email</th><th></th></tr></thead>
+            <tbody id="enseignantsBody"></tbody>
+        </table>
+    </section>
+
+    <section id="entreprises" class="card hidden">
+        <h1>Entreprises d'accueil</h1>
+        <form id="entrepriseForm" class="row">
+            <input id="pNom" placeholder="Nom" required>
+            <input id="pAdresse" placeholder="Adresse" required>
+            <input id="pEmail" placeholder="Email">
+            <input id="pTel" placeholder="Téléphone">
+            <input id="pSecteur" placeholder="Secteur">
+            <button type="submit">Ajouter</button>
+        </form>
+        <table>
+            <thead><tr><th>Nom</th><th>Adresse</th><th>Secteur</th><th></th></tr></thead>
+            <tbody id="entreprisesBody"></tbody>
+        </table>
+    </section>
+
+    <section id="affectation" class="card hidden">
+        <h1>Affecter un enseignant</h1>
+        <form id="affectationForm" class="row">
+            <select id="affEtudiant"></select>
+            <select id="affEnseignant"></select>
+            <button type="submit">Affecter</button>
+        </form>
+        <table>
+            <thead><tr><th>Étudiant</th><th>Encadrant</th></tr></thead>
+            <tbody id="affectationBody"></tbody>
+        </table>
+    </section>
+
+    <section id="stages" class="card hidden">
+        <h1>Stages</h1>
+        <form id="stageForm" class="row">
+            <select id="stEtudiant"></select>
+            <select id="stEntreprise"></select>
+            <input id="stSujet" placeholder="Sujet" required>
+            <input id="stDebut" type="date" required>
+            <input id="stFin" type="date" required>
+            <button type="submit">Créer</button>
+        </form>
+        <table>
+            <thead><tr><th>Étudiant</th><th>Sujet</th><th>Entreprise</th><th>Statut</th><th></th></tr></thead>
+            <tbody id="stagesBody"></tbody>
+        </table>
+    </section>
+</main>
+<script src="/js/api.js"></script>
+<script>
+let etudiants = [], enseignants = [], entreprises = [];
+const ongletsAdmin = ["stats", "etudiants", "enseignants", "entreprises", "affectation", "stages"];
+
+function afficher(id) {
+    afficherOnglet(id, ongletsAdmin);
+}
+
+async function charger() {
+    const stats = await api("/api/admin/statistiques");
+    document.getElementById("statsGrid").innerHTML = `
+        <div class="stat"><span>Étudiants</span><strong>${stats.nbEtudiants}</strong></div>
+        <div class="stat"><span>Enseignants</span><strong>${stats.nbEnseignants}</strong></div>
+        <div class="stat"><span>Entreprises</span><strong>${stats.nbEntreprises}</strong></div>
+        <div class="stat"><span>Stages</span><strong>${stats.nbStages}</strong></div>
+        <div class="stat"><span>En attente</span><strong>${stats.stagesEnAttente}</strong></div>
+        <div class="stat"><span>En cours</span><strong>${stats.stagesEnCours}</strong></div>
+        <div class="stat"><span>Terminés</span><strong>${stats.stagesTermines}</strong></div>
+        <div class="stat"><span>Sans encadrant</span><strong>${stats.etudiantsSansEncadrant}</strong></div>`;
+
+    etudiants = await api("/api/admin/etudiants");
+    enseignants = await api("/api/admin/enseignants");
+    entreprises = await api("/api/admin/entreprises");
+    const stages = await api("/api/admin/stages");
+
+    document.getElementById("stagesResume").innerHTML = stages.map(s =>
+        `<tr><td>${s.etudiantNom}</td><td>${s.sujet}</td><td>${s.entrepriseNom}</td><td>${s.statut}</td></tr>`).join("");
+    document.getElementById("etudiantsBody").innerHTML = etudiants.map(e => `
+        <tr><td>${e.prenom} ${e.nom}</td><td>${e.email}</td><td>${e.filiere}</td>
+        <td>${e.enseignantNom || "Non affecté"}</td>
+        <td><button class="btn-danger" onclick="supprimer('/api/admin/etudiants/${e.id}')">Supprimer</button></td></tr>`).join("");
+    document.getElementById("enseignantsBody").innerHTML = enseignants.map(e => `
+        <tr><td>${e.prenom} ${e.nom}</td><td>${e.email}</td>
+        <td><button class="btn-danger" onclick="supprimer('/api/admin/enseignants/${e.id}')">Supprimer</button></td></tr>`).join("");
+    document.getElementById("entreprisesBody").innerHTML = entreprises.map(e => `
+        <tr><td>${e.nom}</td><td>${e.adresse}</td><td>${e.secteur || ""}</td>
+        <td><button class="btn-danger" onclick="supprimer('/api/admin/entreprises/${e.id}')">Supprimer</button></td></tr>`).join("");
+    document.getElementById("affectationBody").innerHTML = etudiants.map(e =>
+        `<tr><td>${e.prenom} ${e.nom}</td><td>${e.enseignantNom || "Non affecté"}</td></tr>`).join("");
+    document.getElementById("stagesBody").innerHTML = stages.map(s => `
+        <tr><td>${s.etudiantNom}</td><td>${s.sujet}</td><td>${s.entrepriseNom}</td><td>${s.statut}</td>
+        <td><button class="btn-danger" onclick="supprimer('/api/admin/stages/${s.id}')">Supprimer</button></td></tr>`).join("");
+
+    const optionsEtu = etudiants.map(e => `<option value="${e.id}">${e.prenom} ${e.nom}</option>`).join("");
+    const optionsEns = enseignants.map(e => `<option value="${e.id}">${e.prenom} ${e.nom}</option>`).join("");
+    const optionsEnt = entreprises.map(e => `<option value="${e.id}">${e.nom}</option>`).join("");
+    affEtudiant.innerHTML = optionsEtu;
+    stEtudiant.innerHTML = optionsEtu;
+    affEnseignant.innerHTML = optionsEns;
+    stEntreprise.innerHTML = optionsEnt;
+}
+
+async function supprimer(url) {
+    try {
+        await api(url, { method: "DELETE" });
+        showMessage("Élément supprimé.", true);
+        await charger();
+    } catch (e) {
+        showMessage(e.message, false);
+    }
+}
+
+document.getElementById("etudiantForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+        await api("/api/admin/etudiants", { method: "POST", body: JSON.stringify({
+            nom: eNom.value, prenom: ePrenom.value, email: eEmail.value, motDePasse: eMdp.value, filiere: eFiliere.value
+        })});
+        event.target.reset();
+        showMessage("Étudiant ajouté.", true);
+        await charger();
+    } catch (e) { showMessage(e.message, false); }
+});
+
+document.getElementById("enseignantForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+        await api("/api/admin/enseignants", { method: "POST", body: JSON.stringify({
+            nom: nNom.value, prenom: nPrenom.value, email: nEmail.value, motDePasse: nMdp.value
+        })});
+        event.target.reset();
+        showMessage("Enseignant ajouté.", true);
+        await charger();
+    } catch (e) { showMessage(e.message, false); }
+});
+
+document.getElementById("entrepriseForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+        await api("/api/admin/entreprises", { method: "POST", body: JSON.stringify({
+            nom: pNom.value, adresse: pAdresse.value, email: pEmail.value, telephone: pTel.value, secteur: pSecteur.value
+        })});
+        event.target.reset();
+        showMessage("Entreprise ajoutée.", true);
+        await charger();
+    } catch (e) { showMessage(e.message, false); }
+});
+
+document.getElementById("affectationForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+        await api("/api/admin/affectation", { method: "POST", body: JSON.stringify({
+            etudiantId: Number(affEtudiant.value), enseignantId: Number(affEnseignant.value)
+        })});
+        showMessage("Enseignant affecté.", true);
+        await charger();
+    } catch (e) { showMessage(e.message, false); }
+});
+
+document.getElementById("stageForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+        await api("/api/admin/stages", { method: "POST", body: JSON.stringify({
+            etudiantId: Number(stEtudiant.value), entrepriseId: Number(stEntreprise.value),
+            sujet: stSujet.value, dateDebut: stDebut.value, dateFin: stFin.value
+        })});
+        event.target.reset();
+        showMessage("Stage créé.", true);
+        await charger();
+    } catch (e) { showMessage(e.message, false); }
+});
+
+requireRole("ADMIN").then(user => { if (user) charger().catch(e => showMessage(e.message, false)); });
+</script>
+</body>
+</html>
